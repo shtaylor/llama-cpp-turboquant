@@ -4,6 +4,7 @@
 #include "llama-io.h"
 #include "llama-model.h"
 #include "llama-context.h"
+#include "ggml.h"
 
 #include <algorithm>
 #include <cassert>
@@ -13,24 +14,19 @@
 #include <map>
 #include <stdexcept>
 
-// InnerQ: cross-TU shared state for CUDA per-channel equalization.
-// These are defined in ggml-cuda/turbo-innerq.cu (when CUDA is enabled).
-// When CUDA is not available, we provide stub implementations.
+// InnerQ: cross-TU shared state for TurboQuant per-channel equalization.
+// State lives in ggml-turbo-quant.c (ggml-base).
 #ifndef INNERQ_MAX_CHANNELS
 #define INNERQ_MAX_CHANNELS 128
 #endif
 
-#ifdef GGML_USE_CUDA
-extern bool  g_innerq_finalized;
-extern float g_innerq_scale_inv_host[INNERQ_MAX_CHANNELS];
-extern bool turbo_innerq_needs_tensor_update(void);
-extern void turbo_innerq_mark_tensor_updated(void);
-#else
-static bool  g_innerq_finalized = false;
-static float g_innerq_scale_inv_host[INNERQ_MAX_CHANNELS] = {};
-static bool turbo_innerq_needs_tensor_update(void) { return false; }
-static void turbo_innerq_mark_tensor_updated(void) {}
-#endif
+// InnerQ shared state lives in ggml-turbo-innerq-shared.cpp (ggml-base),
+// accessible from both llama and ggml-cuda across DLL boundaries on Windows.
+// C++ linkage — matches the .cpp definitions in ggml-base.
+GGML_API int   g_innerq_finalized;
+GGML_API float g_innerq_scale_inv_host[INNERQ_MAX_CHANNELS];
+GGML_API int  turbo_innerq_needs_tensor_update(void);
+GGML_API void turbo_innerq_mark_tensor_updated(void);
 
 //
 // llama_kv_cache
